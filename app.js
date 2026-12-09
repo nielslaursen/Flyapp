@@ -7,6 +7,14 @@ const T = {
 };
 const KEYS = Object.keys(T);
 
+// Valgknapper pr. fane: [feltnavn i Airtable, overskrift i appen]
+const FILTERS = {
+  patterns:  [['Category', 'Kategori'], ['Tags', 'Tags']],
+  materials: [['Hovedkategori', 'Hovedkategori'], ['Type', 'Type'], ['Colour', 'Farve']],
+  hooks:     [['Type', 'Type'], ['Størrelse', 'Størrelse']],
+};
+const ui = { patterns: { q: '', sel: {} }, materials: { q: '', sel: {} }, hooks: { q: '', sel: {} } };
+
 // ---------- Lokal database (IndexedDB) ----------
 const db = new Promise((res, rej) => {
   const r = indexedDB.open('fluer', 1);
@@ -95,18 +103,41 @@ const block = (title, html) => html ? `<h2>${title}</h2>${html}` : '';
 const para = v => v ? `<p style="white-space:pre-wrap">${esc(txt(v))}</p>` : '';
 
 // ---------- Visning ----------
-async function showList(k, q = '') {
-  const items = (await getAll(k))
-    .filter(r => JSON.stringify(r).toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => txt(a.Name).localeCompare(txt(b.Name), 'da'));
-  const rows = await Promise.all(items.map(async r => {
-    const u = await imgUrl(k, r.id);
-    return `<a class="row" href="#/${k}/${r.id}">${u ? `<img src="${u}" alt="">` : '<span class="ph"></span>'}
-      <span>${esc(r.Name)}<small>${esc(sub(k, r))}</small></span></a>`;
-  }));
-  $('view').innerHTML = `<input type="search" id="q" placeholder="Søg" value="${esc(q)}">` +
-    (rows.join('') || '<p>Ingen data endnu. Tryk "Opdater", mens du har net.</p>');
-  const q2 = $('q'); q2.oninput = e => { showList(k, e.target.value).then(() => { $('q').focus(); }); };
+const vals = (r, f) => [].concat(r[f] ?? [])
+  .map(x => typeof x === 'object' ? x.name : (byId[x]?.Name ?? x)).map(String).filter(Boolean);
+
+async function showList(k) {
+  const all = await getAll(k), st = ui[k], thumbs = {};
+  await Promise.all(all.map(async r => { thumbs[r.id] = await imgUrl(k, r.id); }));
+  $('view').innerHTML = `<input type="search" id="q" placeholder="Søg" value="${esc(st.q)}"><div id="chips"></div><div id="rows"></div>`;
+
+  const fieldNames = [...new Set(all.flatMap(r => Object.keys(r)))].filter(n => n !== 'id');
+  $('chips').innerHTML = FILTERS[k].map(([f, label]) => {
+    const opts = [...new Set(all.flatMap(r => vals(r, f)))].sort((a, b) => a.localeCompare(b, 'da', { numeric: true }));
+    return opts.length ? `<small class="lbl">${label}</small><div class="chips">` +
+      opts.map(o => `<button class="chip${st.sel[f] === o ? ' on' : ''}" data-f="${esc(f)}" data-v="${esc(o)}">${esc(o)}</button>`).join('') + '</div>'
+      : (all.length ? `<small class="lbl">${label}: feltet «${esc(f)}» findes ikke eller er tomt. Felter i data: ${esc(fieldNames.join(', '))}</small>` : '');
+  }).join('');
+
+  const drawRows = () => {
+    const items = all
+      .filter(r => JSON.stringify(r).toLowerCase().includes(st.q.toLowerCase()))
+      .filter(r => Object.entries(st.sel).every(([f, v]) => !v || vals(r, f).includes(v)))
+      .sort((a, b) => txt(a.Name).localeCompare(txt(b.Name), 'da'));
+    $('rows').innerHTML = items.map(r => `<a class="row" href="#/${k}/${r.id}">
+      ${thumbs[r.id] ? `<img src="${thumbs[r.id]}" alt="">` : '<span class="ph"></span>'}
+      <span>${esc(r.Name)}<small>${esc(sub(k, r))}</small></span></a>`).join('')
+      || `<p>${all.length ? 'Ingen match.' : 'Ingen data endnu. Tryk "Opdater", mens du har net.'}</p>`;
+  };
+  $('q').oninput = e => { st.q = e.target.value; drawRows(); };
+  $('chips').onclick = e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const { f, v } = b.dataset;
+    st.sel[f] = st.sel[f] === v ? '' : v;          // tryk igen for at fjerne valget
+    b.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', st.sel[f] === c.dataset.v));
+    drawRows();
+  };
+  drawRows();
 }
 
 async function showPattern(r) {
