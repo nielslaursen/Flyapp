@@ -1,6 +1,6 @@
 // Service worker: gemmer appens egne filer, så den starter uden internet.
 // Data fra Airtable ligger i IndexedDB (se app.js), ikke her.
-const CACHE = 'fluer-v2';
+const CACHE = 'fluer-v3';
 const FILES = ['./', './index.html', './app.js', './manifest.json'];
 
 self.addEventListener('install', e =>

@@ -1,9 +1,9 @@
 // ---------- Opsætning: tilpas til din base ----------
 const BASE_ID = 'appyI3YGINWZceAzr';   // Base-ID fra Airtables API-dokumentation
 const T = {
-  patterns:  { table: 'Flue Mønstre',     img: 'Photo' },
-  materials: { table: 'Binde Materialer', img: 'Image' },
-  hooks:     { table: 'Kroge',            img: 'Image' },
+  patterns:  { table: 'Flue Mønstre',    img: 'Photo' },
+  materials: { table: 'Binde Materiale', img: 'Image' },
+  hooks:     { table: 'Kroge',           img: 'Image' },
 };
 const KEYS = Object.keys(T);
 
@@ -72,7 +72,8 @@ async function sync() {
     status.textContent = 'Opdateret ' + new Date().toLocaleString('da-DK');
     route();
   } catch (e) {
-    status.textContent = 'Kunne ikke opdatere: ' + e.message;
+    if (/ 40[13]/.test(e.message)) localStorage.removeItem('at_token');   // næste "Opdater" spørger igen
+    status.textContent = 'Kunne ikke opdatere: ' + e.message + '. Tjek token, base-ID og tabelnavn.';
   }
 }
 
