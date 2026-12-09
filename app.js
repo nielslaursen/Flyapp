@@ -1,9 +1,9 @@
 // ---------- Opsætning: tilpas til din base ----------
 const BASE_ID = 'appyI3YGINWZceAzr';   // Base-ID fra Airtables API-dokumentation
 const T = {
-  patterns:  { table: 'Flue Mønstre',    img: 'Photo' },
-  materials: { table: 'Bindematerialer', img: 'Image' },
-  hooks:     { table: 'Kroge',           img: 'Image' },
+  patterns:  { table: 'Flue Mønstre',     img: 'Photo' },
+  materials: { table: 'Binde Materialer', img: 'Image' },
+  hooks:     { table: 'Kroge',            img: 'Image' },
 };
 const KEYS = Object.keys(T);
 
