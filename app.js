@@ -179,6 +179,7 @@ async function route() {
   $('view').innerHTML = `<button class="ghost" onclick="history.back()">‹ Tilbage</button><h2 style="margin-top:.2rem">${esc(r.Name)}</h2>${body}`;
   window.scrollTo(0, 0);
 }
+$('ver').textContent = 'Version 10';   // erstatter teksten fra index.html, når app.js er indlæst
 window.onhashchange = route;
 $('sync').onclick = sync;
 route();

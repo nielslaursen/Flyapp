@@ -21,6 +21,7 @@
          padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   header { display:flex; gap:.5rem; align-items:center; padding:.75rem 1rem; position:sticky; top:0;
            background:var(--bg); border-bottom:1px solid var(--line); }
+  .logo { height:2.2rem; width:auto; flex:none; }
   header h1 { font-size:1.25rem; margin:0; flex:1; }
   button, input { font:inherit; }
   button { background:var(--acc); color:var(--bg); border:0; border-radius:8px; padding:.45rem .8rem; }
@@ -46,11 +47,13 @@
   button.chip { flex:none; background:var(--card); color:var(--ink); border:1px solid var(--line);
                 border-radius:99px; padding:.25rem .85rem; font-size:.9rem; }
   button.chip.on { background:var(--acc); color:var(--bg); border-color:var(--acc); }
+  footer { text-align:center; font-size:.65rem; color:var(--mute); padding:1.5rem 0 1rem; }
   #status { color:var(--mute); font-size:.85rem; padding:0 1rem; }
 </style>
 </head>
 <body>
 <header>
+  <img class="logo" src="logo.png" alt="">
   <h1>Fluebinding</h1>
   <button id="sync">Opdater</button>
 </header>
@@ -59,6 +62,7 @@
   <a href="#/patterns">Flue Mønstre</a><a href="#/materials">Binde Materialer</a><a href="#/hooks">Kroge</a>
 </nav>
 <main id="view"></main>
+<footer id="ver">Version 10 · app.js ikke indlæst</footer>
 <script src="app.js"></script>
 </body>
 </html>
