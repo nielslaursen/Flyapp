@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6f5e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Fluebinding</title>
+<style>
+  :root { --bg:#edf0ee; --ink:#17231f; --mute:#5d6b66; --line:#cdd5d1; --acc:#2f6f5e; --card:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121a17; --ink:#e6ede9; --mute:#93a39c; --line:#2a3833; --acc:#6fc2a9; --card:#1a2420; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:17px/1.5 Georgia, serif; background:var(--bg); color:var(--ink);
+         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { display:flex; gap:.5rem; align-items:center; padding:.75rem 1rem; position:sticky; top:0;
+           background:var(--bg); border-bottom:1px solid var(--line); }
+  header h1 { font-size:1.25rem; margin:0; flex:1; }
+  button, input { font:inherit; }
+  button { background:var(--acc); color:var(--bg); border:0; border-radius:8px; padding:.45rem .8rem; }
+  button.ghost { background:none; color:var(--acc); padding:.45rem .2rem; }
+  main { padding:1rem; max-width:40rem; margin:0 auto; }
+  input[type=search] { width:100%; padding:.6rem .8rem; border:1px solid var(--line); border-radius:8px;
+                       background:var(--card); color:var(--ink); margin-bottom:1rem; }
+  .row { display:block; padding:.8rem 0; border-bottom:1px solid var(--line); color:inherit; text-decoration:none; }
+  .row small { color:var(--mute); display:block; }
+  img.hero { width:100%; border-radius:10px; margin-bottom:1rem; }
+  h2 { font-size:1.1rem; margin:1.4rem 0 .4rem; }
+  ul { padding-left:1.2rem; margin:0; }
+  nav { display:flex; border-bottom:1px solid var(--line); }
+  nav a { flex:1; text-align:center; padding:.6rem 0; color:var(--mute); text-decoration:none; }
+  nav a.on { color:var(--acc); border-bottom:2px solid var(--acc); }
+  a.row { display:flex; gap:.8rem; align-items:center; }
+  a.row img, a.row .ph { width:52px; height:52px; border-radius:8px; object-fit:cover; background:var(--line); flex:none; }
+  .tag { display:inline-block; border:1px solid var(--line); border-radius:99px; padding:0 .6rem; margin:0 .3rem .3rem 0; font-size:.85rem; }
+  dl { margin:0; } dt { color:var(--mute); font-size:.85rem; margin-top:.6rem; } dd { margin:0; }
+  #status { color:var(--mute); font-size:.85rem; padding:0 1rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fluebinding</h1>
+  <button id="sync">Opdater</button>
+</header>
+<div id="status"></div>
+<nav id="nav">
+  <a href="#/patterns">Mønstre</a><a href="#/materials">Materialer</a><a href="#/hooks">Kroge</a>
+</nav>
+<main id="view"></main>
+<script src="app.js"></script>
+</body>
+</html>

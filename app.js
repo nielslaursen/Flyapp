@@ -1,0 +1,153 @@
+// ---------- Opsætning: tilpas til din base ----------
+const BASE_ID = 'appXXXXXXXXXXXXXX';   // Base-ID fra Airtables API-dokumentation
+const T = {
+  patterns:  { table: 'Flue Mønstre',    img: 'Photo' },
+  materials: { table: 'Bindematerialer', img: 'Image' },
+  hooks:     { table: 'Kroge',           img: 'Image' },
+};
+const KEYS = Object.keys(T);
+
+// ---------- Lokal database (IndexedDB) ----------
+const db = new Promise((res, rej) => {
+  const r = indexedDB.open('fluer', 1);
+  r.onupgradeneeded = () => {
+    KEYS.forEach(k => r.result.createObjectStore(k, { keyPath: 'id' }));
+    r.result.createObjectStore('images');   // nøgle "tabel:id", værdi Blob
+    r.result.createObjectStore('meta');
+  };
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const run = (store, mode, fn) => db.then(d => new Promise((res, rej) => {
+  const t = d.transaction(store, mode), r = fn(t.objectStore(store));
+  t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+}));
+const getAll = s => run(s, 'readonly', o => o.getAll());
+const getOne = (s, k) => run(s, 'readonly', o => o.get(k));
+const replaceAll = (s, items) => run(s, 'readwrite', o => { o.clear(); items.forEach(i => o.put(i)); });
+const replaceImages = pairs => run('images', 'readwrite', o => { o.clear(); pairs.forEach(([k, b]) => o.put(b, k)); });
+
+// ---------- Hent fra Airtable ----------
+async function fetchTable(name) {
+  const token = localStorage.getItem('at_token');
+  let out = [], offset;
+  do {
+    const url = `https://api.airtable.com/v0/${BASE_ID}/${encodeURIComponent(name)}` + (offset ? `?offset=${offset}` : '');
+    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) throw new Error(`${name}: Airtable svarede ${r.status}`);
+    const j = await r.json();
+    out.push(...j.records.map(x => ({ id: x.id, ...x.fields })));
+    offset = j.offset;
+  } while (offset);
+  return out;
+}
+const pool = async (items, n, fn) => {
+  const q = [...items];
+  await Promise.all(Array.from({ length: n }, async () => { while (q.length) await fn(q.shift()); }));
+};
+
+async function sync() {
+  if (!localStorage.getItem('at_token')) {
+    const t = prompt('Indsæt Airtable-token (kun læseadgang):');
+    if (!t) return;
+    localStorage.setItem('at_token', t.trim());
+  }
+  const status = $('status');
+  try {
+    status.textContent = 'Henter data …';
+    const data = {};
+    for (const k of KEYS) data[k] = await fetchTable(T[k].table);
+    // Billeder hentes nu, fordi Airtable-links udløber efter ca. 2 timer.
+    // Vi bruger den mellemstore miniature for at spare plads på telefonen.
+    const jobs = KEYS.flatMap(k => data[k].map(r => [k, r]))
+      .filter(([k, r]) => r[T[k].img]?.[0]);
+    const images = []; let done = 0;
+    await pool(jobs, 4, async ([k, r]) => {
+      const a = r[T[k].img][0], url = a.thumbnails?.large?.url || a.url;
+      try { images.push([`${k}:${r.id}`, await (await fetch(url)).blob()]); } catch {}
+      status.textContent = `Henter billeder ${++done}/${jobs.length} …`;
+    });
+    for (const k of KEYS) await replaceAll(k, data[k]);   // fuld udskiftning håndterer også sletninger
+    await replaceImages(images);
+    status.textContent = 'Opdateret ' + new Date().toLocaleString('da-DK');
+    route();
+  } catch (e) {
+    status.textContent = 'Kunne ikke opdatere: ' + e.message;
+  }
+}
+
+// ---------- Hjælpere ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const txt = v => Array.isArray(v) ? v.map(txt).filter(Boolean).join(', ')
+  : v && typeof v === 'object' ? (v.name ?? '') : (v ?? '');
+const byId = {};
+async function loadIndex() {
+  for (const k of KEYS) (await getAll(k)).forEach(r => byId[r.id] = { ...r, _k: k });
+}
+const links = v => (Array.isArray(v) ? v : []).map(id => byId[id]).filter(Boolean);
+const imgUrl = async (k, id) => { const b = await getOne('images', `${k}:${id}`); return b ? URL.createObjectURL(b) : ''; };
+const sub = (k, r) => k === 'patterns'
+  ? txt([r.Category, r.Tags])
+  : txt([r.Type, r.Colour, r.Size || r['Størrelse'], r.Lokation]);
+const block = (title, html) => html ? `<h2>${title}</h2>${html}` : '';
+const para = v => v ? `<p style="white-space:pre-wrap">${esc(txt(v))}</p>` : '';
+
+// ---------- Visning ----------
+async function showList(k, q = '') {
+  const items = (await getAll(k))
+    .filter(r => JSON.stringify(r).toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => txt(a.Name).localeCompare(txt(b.Name), 'da'));
+  const rows = await Promise.all(items.map(async r => {
+    const u = await imgUrl(k, r.id);
+    return `<a class="row" href="#/${k}/${r.id}">${u ? `<img src="${u}" alt="">` : '<span class="ph"></span>'}
+      <span>${esc(r.Name)}<small>${esc(sub(k, r))}</small></span></a>`;
+  }));
+  $('view').innerHTML = `<input type="search" id="q" placeholder="Søg" value="${esc(q)}">` +
+    (rows.join('') || '<p>Ingen data endnu. Tryk "Opdater", mens du har net.</p>');
+  const q2 = $('q'); q2.oninput = e => { showList(k, e.target.value).then(() => { $('q').focus(); }); };
+}
+
+async function showPattern(r) {
+  const u = await imgUrl('patterns', r.id);
+  const mats = links(r.Materials).map(m =>
+    `<li><a href="#/materials/${m.id}">${esc(m.Name)}</a> <small>${esc(txt([m.Colour, m.Size]))}</small></li>`).join('');
+  const hooks = links(r.Hook).map(h =>
+    `<li><a href="#/hooks/${h.id}">${esc(h.Name)}</a> <small>${esc(txt([h.Type, h['Størrelse']]))}</small></li>`).join('');
+  const tags = [].concat(r.Tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('');
+  const ext = [['Source', 'Kilde'], ['Video', 'Video']].filter(([f]) => r[f])
+    .map(([f, l]) => `<a href="${esc(r[f])}">${l}</a>`).join(' · ');
+  return `${u ? `<img class="hero" src="${u}" alt="">` : ''}
+    ${para(r.Intro)}${tags}
+    ${block('Kroge', hooks && `<ul>${hooks}</ul>`)}
+    ${block('Materialer', (mats && `<ul>${mats}</ul>`) + para(r['Materials text']))}
+    ${block('Fremgangsmåde', para(r.Instructions))}
+    ${block('Beskrivelse', para(r.Description))}
+    ${block('Noter', para(r.Notes))}
+    ${block('Ophav', para(r.Originator))}
+    ${ext ? `<p>${ext} <small>(kræver net)</small></p>` : ''}`;
+}
+
+async function showItem(k, r) {
+  const u = await imgUrl(k, r.id);
+  const fields = ['Hovedkategori', 'Type', 'Colour', 'Size', 'Størrelse', 'Status', 'Lokation', 'Vendor', 'Supplier', 'Notes']
+    .filter(f => r[f]).map(f => `<dt>${f}</dt><dd>${esc(txt(r[f]))}</dd>`).join('');
+  const used = links(r['Flue Mønstre']).map(p => `<li><a href="#/patterns/${p.id}">${esc(p.Name)}</a></li>`).join('');
+  return `${u ? `<img class="hero" src="${u}" alt="">` : ''}<dl>${fields}</dl>${block('Bruges i', used && `<ul>${used}</ul>`)}`;
+}
+
+async function route() {
+  await loadIndex();
+  const [, k = 'patterns', id] = location.hash.split('/');
+  const key = KEYS.includes(k) ? k : 'patterns';
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.hash === '#/' + key));
+  const r = id && byId[id];
+  if (!r) return showList(key);
+  const body = key === 'patterns' ? await showPattern(r) : await showItem(key, r);
+  $('view').innerHTML = `<button class="ghost" onclick="history.back()">‹ Tilbage</button><h2 style="margin-top:.2rem">${esc(r.Name)}</h2>${body}`;
+  window.scrollTo(0, 0);
+}
+window.onhashchange = route;
+$('sync').onclick = sync;
+route();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
