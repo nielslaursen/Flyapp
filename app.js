@@ -69,15 +69,21 @@ async function sync() {
     // Vi bruger den mellemstore miniature for at spare plads på telefonen.
     const jobs = KEYS.flatMap(k => data[k].map(r => [k, r]))
       .filter(([k, r]) => r[T[k].img]?.[0]);
-    const images = []; let done = 0;
+    const images = []; let done = 0, failed = 0, lastErr = '';
     await pool(jobs, 4, async ([k, r]) => {
       const a = r[T[k].img][0], url = a.thumbnails?.large?.url || a.url;
-      try { images.push([`${k}:${r.id}`, await (await fetch(url)).blob()]); } catch {}
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(resp.status);
+        const b = await resp.blob();
+        images.push([`${k}:${r.id}`, { type: b.type || 'image/jpeg', buf: await b.arrayBuffer() }]);
+      } catch (err) { failed++; lastErr = err.message; }
       status.textContent = `Henter billeder ${++done}/${jobs.length} …`;
     });
     for (const k of KEYS) await replaceAll(k, data[k]);   // fuld udskiftning håndterer også sletninger
     await replaceImages(images);
-    status.textContent = 'Opdateret ' + new Date().toLocaleString('da-DK');
+    status.textContent = 'Opdateret ' + new Date().toLocaleString('da-DK') +
+      (failed ? ` · ${failed} billeder kunne ikke hentes (${lastErr})` : '');
     route();
   } catch (e) {
     if (/ 40[13]/.test(e.message)) localStorage.removeItem('at_token');   // næste "Opdater" spørger igen
@@ -95,7 +101,11 @@ async function loadIndex() {
   for (const k of KEYS) (await getAll(k)).forEach(r => byId[r.id] = { ...r, _k: k });
 }
 const links = v => (Array.isArray(v) ? v : []).map(id => byId[id]).filter(Boolean);
-const imgUrl = async (k, id) => { const b = await getOne('images', `${k}:${id}`); return b ? URL.createObjectURL(b) : ''; };
+const imgUrl = async (k, id) => {
+  const v = await getOne('images', `${k}:${id}`);
+  if (!v) return '';
+  return URL.createObjectURL(v.buf ? new Blob([v.buf], { type: v.type }) : v);
+};
 const sub = (k, r) => k === 'patterns'
   ? txt([r.Category, r.Tags])
   : txt([r.Type, r.Colour, r.Size || r['Størrelse'], r.Lokation]);
@@ -179,7 +189,7 @@ async function route() {
   $('view').innerHTML = `<button class="ghost" onclick="history.back()">‹ Tilbage</button><h2 style="margin-top:.2rem">${esc(r.Name)}</h2>${body}`;
   window.scrollTo(0, 0);
 }
-$('ver').textContent = 'Version 10';   // erstatter teksten fra index.html, når app.js er indlæst
+$('ver').textContent = 'Version 11';   // erstatter teksten fra index.html, når app.js er indlæst
 window.onhashchange = route;
 $('sync').onclick = sync;
 route();
