@@ -15,6 +15,23 @@ const FILTERS = {
 };
 const ui = { patterns: { q: '', sel: {} }, materials: { q: '', sel: {} }, hooks: { q: '', sel: {} } };
 
+// Farver til prikken på knapperne i feltet "Colour". Ukendte farver får en neutral prik.
+const S = (...c) => 'repeating-linear-gradient(90deg,' + c.map((x, i) => `${x} ${i * 5}px ${(i + 1) * 5}px`).join(',') + ')';
+const COLORS = Object.fromEntries(Object.entries({
+  'Blå': '#2F6FB5', 'Brun': '#6B4423', 'Callabaetis': '#A8A27A', 'Camel': '#C19A6B', 'Chartreuse': '#B7D52E',
+  'Creme': '#F3E9C6', 'Dun': '#9A968A', 'Fuchsia': '#C2278B', 'Ginger': '#C58B3E',
+  'Grizzly': S('#1c1c1c', '#f2f2f2', '#1c1c1c', '#f2f2f2'), 'Grøn': '#3F8F3F', 'Grå': '#8E8E8E', 'Gul': '#F2D024',
+  'Guld': '#D4AF37', 'Gunsmoke': '#70767A', 'Gylden': '#E3B23C', 'Hvid': '#F7F7F2', 'Kingfisher': '#2A9FC4',
+  'Klar': S('#e3eef4', '#fff', '#e3eef4', '#fff'), 'Kobber': '#B87333', 'Light Cahill': '#F0E2A8', 'Lilla': '#8E5BB5',
+  'Lime': '#8BD13B', 'Natur': '#D6C29A', 'Olive': '#6B7A2F', 'Olive Dun': '#858B52', 'Oliven': '#6B7A2F',
+  'Opal': S('#BFE3E8', '#F2C6DE', '#D5C8F0', '#CBEFD6'), 'Orange': '#F28C28', 'Peach': '#F6B38E', 'Pearl': '#E9E7E2',
+  'Perlehøne': 'radial-gradient(#fff 0 1.4px,transparent 1.5px) 0 0/5px 5px,#33363A', 'Phatakorva': '#761d15',
+  'Pink': '#F27AA8', 'Regnbue': S('#D32F2F', '#F28C28', '#F2D024', '#3F8F3F', '#2F6FB5', '#8E5BB5'), 'Rød': '#D32F2F',
+  'Sort': '#1C1C1C', 'Sunburts': '#F5A623', 'Sølv': '#C0C0C0', 'Tan': '#D2B48C',
+  'Variant': S('#6B4423', '#D2B48C', '#6B7A2F', '#8E8E8E'),
+}).map(([k, v]) => [k.toLowerCase(), v]));
+const dot = name => `<span class="dot" style="background:${COLORS[name.toLowerCase()] || 'var(--line)'}"></span>`;
+
 // ---------- Lokal database (IndexedDB) ----------
 const db = new Promise((res, rej) => {
   const r = indexedDB.open('fluer', 1);
@@ -125,7 +142,7 @@ async function showList(k) {
   $('chips').innerHTML = FILTERS[k].map(([f, label]) => {
     const opts = [...new Set(all.flatMap(r => vals(r, f)))].sort((a, b) => a.localeCompare(b, 'da', { numeric: true }));
     return opts.length ? `<small class="lbl">${label}</small><div class="chips">` +
-      opts.map(o => `<button class="chip${st.sel[f] === o ? ' on' : ''}" data-f="${esc(f)}" data-v="${esc(o)}">${esc(o)}</button>`).join('') + '</div>'
+      opts.map(o => `<button class="chip${st.sel[f] === o ? ' on' : ''}" data-f="${esc(f)}" data-v="${esc(o)}">${f === 'Colour' ? dot(o) : ''}${esc(o)}</button>`).join('') + '</div>'
       : (all.length ? `<small class="lbl">${label}: feltet «${esc(f)}» findes ikke eller er tomt. Felter i data: ${esc(fieldNames.join(', '))}</small>` : '');
   }).join('');
 
@@ -178,19 +195,23 @@ async function showItem(k, r) {
   return `${u ? `<img class="hero" src="${u}" alt="">` : ''}<dl>${fields}</dl>${block('Bruges i', used && `<ul>${used}</ul>`)}`;
 }
 
+let curKey = 'patterns';
 async function route() {
   await loadIndex();
   const [, k = 'patterns', id] = location.hash.split('/');
   const key = KEYS.includes(k) ? k : 'patterns';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.hash === '#/' + key));
   const r = id && byId[id];
+  curKey = key;
+  $('reset').hidden = !!r;
   if (!r) return showList(key);
   const body = key === 'patterns' ? await showPattern(r) : await showItem(key, r);
   $('view').innerHTML = `<button class="ghost" onclick="history.back()">‹ Tilbage</button><h2 style="margin-top:.2rem">${esc(r.Name)}</h2>${body}`;
   window.scrollTo(0, 0);
 }
-$('ver').textContent = 'Version 11';   // erstatter teksten fra index.html, når app.js er indlæst
+$('ver').textContent = 'Version 12';   // erstatter teksten fra index.html, når app.js er indlæst
 window.onhashchange = route;
 $('sync').onclick = sync;
+$('reset').onclick = () => { ui[curKey] = { q: '', sel: {} }; route(); };
 route();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
